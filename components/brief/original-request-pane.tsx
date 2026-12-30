@@ -40,7 +40,7 @@ export function OriginalRequestPane({
   const vagueCount = request.match(VAGUE_RE)?.length ?? 0;
 
   return (
-    <section aria-labelledby="original-request-heading" className="rounded-2xl border border-border bg-card p-5 lg:sticky lg:top-5">
+    <section aria-labelledby="original-request-heading" className="rounded-2xl border border-border bg-card p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Source</p>

@@ -15,7 +15,15 @@ export function parseDraft(raw: string | null): DraftState {
     return {
       version: 1,
       request: typeof parsed.request === "string" ? parsed.request : "",
-      brief: parsed.brief?.items ? parsed.brief : null,
+      brief: parsed.brief?.items
+        ? {
+            ...parsed.brief,
+            // Older drafts predate replies/conflicts/checklist; keep them loadable without losing edits.
+            replies: Array.isArray(parsed.brief.replies) ? parsed.brief.replies : [],
+            conflicts: Array.isArray(parsed.brief.conflicts) ? parsed.brief.conflicts : [],
+            checklist: Array.isArray(parsed.brief.checklist) ? parsed.brief.checklist : [],
+          }
+        : null,
       meta: {
         itemPriority: parsed.meta?.itemPriority ?? {},
         itemDone: parsed.meta?.itemDone ?? {},
