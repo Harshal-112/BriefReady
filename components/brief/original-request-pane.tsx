@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import { Quote, Sparkles } from "lucide-react";
 
 import type { HighlightedSpan } from "@/components/brief/types";
+import { VAGUE_RE } from "@/components/brief/utils";
 
 type OriginalRequestPaneProps = {
   request: string;
@@ -35,7 +36,8 @@ export function OriginalRequestPane({
   }, [scrollToItemId]);
 
   const quoteCount = highlights.filter((s) => s.kind === "quote").length;
-  const vagueCount = highlights.filter((s) => s.kind === "vague").length;
+  // Count from the text itself: a vague word inside a source quote must still count
+  const vagueCount = request.match(VAGUE_RE)?.length ?? 0;
 
   return (
     <section aria-labelledby="original-request-heading" className="rounded-2xl border border-border bg-card p-5 lg:sticky lg:top-5">
@@ -60,23 +62,28 @@ export function OriginalRequestPane({
           <span>{request}</span>
         ) : (
           highlights.map((span, i) => {
+            // Plain text between the previous highlight and this one
+            const gap = request.slice(i === 0 ? 0 : highlights[i - 1].end, span.start);
             const key = `${span.itemId ?? "vague"}:${span.start}`;
             if (span.kind === "vague") {
               return (
+                <Fragment key={key}>
+                  {gap}
                 <mark
-                  key={key}
                   className="brief-vague"
                   title="Vague word — needs clarification"
                   aria-label={`Vague word: ${span.text}`}
                 >
                   {span.text}
                 </mark>
+                </Fragment>
               );
             }
             const active = span.itemId !== undefined && activeItemId === span.itemId;
             return (
+              <Fragment key={key}>
+                {gap}
               <motion.mark
-                key={key}
                 ref={(el) => {
                   refs.current[key] = el;
                 }}
@@ -109,9 +116,11 @@ export function OriginalRequestPane({
               >
                 {span.text}
               </motion.mark>
+              </Fragment>
             );
           })
         )}
+        {highlights.length > 0 && request.slice(highlights[highlights.length - 1].end)}
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-4 text-xs text-muted-foreground">
