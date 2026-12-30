@@ -19,8 +19,17 @@ async function extractFromApi(request: string): Promise<ExtractionResult> {
   if (!res.ok) {
     throw new Error(typeof data?.error === "string" ? data.error : `Extraction failed (${res.status}).`);
   }
-  const brief = data as Brief;
-  return { brief, highlights: computeHighlights(brief) };
+  const rawReasons = data?.verification?.downgradeReasons;
+  const downgradeReasons: Record<string, string> =
+    rawReasons && typeof rawReasons === "object" && !Array.isArray(rawReasons)
+      ? Object.fromEntries(
+          Object.entries(rawReasons).filter((entry): entry is [string, string] => typeof entry[1] === "string"),
+        )
+      : {};
+  const { verification: _verification, ...briefData } = (data ?? {}) as Record<string, unknown>;
+  void _verification;
+  const brief = briefData as Brief;
+  return { brief, highlights: computeHighlights(brief), downgradeReasons };
 }
 
 export async function extractBrief(request: string): Promise<ExtractionResult> {

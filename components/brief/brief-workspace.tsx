@@ -90,7 +90,12 @@ export function BriefWorkspace() {
     setError(null);
     try {
       const result = await extractBrief(text);
-      save((current) => ({ ...current, request: text, brief: result.brief, meta: EMPTY_META }));
+      save((current) => ({
+        ...current,
+        request: text,
+        brief: result.brief,
+        meta: { ...EMPTY_META, downgradeReasons: result.downgradeReasons ?? {} },
+      }));
       setStatusFilter("all");
       setSelectedItemId(null);
       setMobileTab("extracted");
@@ -189,8 +194,10 @@ export function BriefWorkspace() {
         }
         const nextItemDone = { ...current.meta.itemDone };
         const nextPriority = { ...current.meta.itemPriority };
+        const nextDowngradeReasons = { ...current.meta.downgradeReasons };
         delete nextItemDone[id];
         delete nextPriority[id];
+        delete nextDowngradeReasons[id];
         return {
           ...current,
           brief: {
@@ -200,7 +207,12 @@ export function BriefWorkspace() {
             conflicts: current.brief.conflicts.filter((c) => c.itemId !== id),
             checklist: current.brief.checklist.filter((c) => c.itemId !== id),
           },
-          meta: { ...current.meta, itemDone: nextItemDone, itemPriority: nextPriority },
+          meta: {
+            ...current.meta,
+            itemDone: nextItemDone,
+            itemPriority: nextPriority,
+            downgradeReasons: nextDowngradeReasons,
+          },
         };
       });
       if (selectedItemId === id) setSelectedItemId(null);
@@ -480,6 +492,7 @@ export function BriefWorkspace() {
               done={isItemDone(item.id, brief, meta)}
               quote={item.quote}
               flags={item.flags}
+              downgradeReason={meta.downgradeReasons[item.id]}
               category={item.category}
               active={activeItemId === item.id}
               canConfirm={Boolean(item.quote)}

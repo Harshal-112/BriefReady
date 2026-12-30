@@ -21,6 +21,7 @@ type ExtractedItemCardProps = {
   done: boolean;
   quote?: string | null;
   flags?: Flag[];
+  downgradeReason?: string;
   category?: Item["category"];
   contextText?: string;
   active: boolean;
@@ -90,6 +91,7 @@ export function ExtractedItemCard({
   done,
   quote,
   flags = [],
+  downgradeReason,
   category,
   contextText,
   active,
@@ -163,7 +165,7 @@ export function ExtractedItemCard({
             )}
             {flags.map((flag) => (
               <Badge key={flag} variant="unclear" className="font-mono text-[10px]">
-                {flag}
+                Needs review: {flag}
               </Badge>
             ))}
           </div>
@@ -224,6 +226,11 @@ export function ExtractedItemCard({
               ) : (
                 "No exact quote in the request · To be confirmed"
               )}
+            </p>
+          )}
+          {kind === "item" && downgradeReason && (
+            <p className="text-xs leading-relaxed text-amber-200/90">
+              {downgradeReason}
             </p>
           )}
           {kind === "question" && contextText && (

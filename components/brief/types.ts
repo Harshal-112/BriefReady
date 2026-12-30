@@ -7,9 +7,15 @@ export type BriefUiMeta = {
   itemPriority: Record<string, PriorityValue>;
   itemDone: Record<string, boolean>;
   questionDone: Record<string, boolean>;
+  downgradeReasons: Record<string, string>;
 };
 
-export const EMPTY_META: BriefUiMeta = { itemPriority: {}, itemDone: {}, questionDone: {} };
+export const EMPTY_META: BriefUiMeta = {
+  itemPriority: {},
+  itemDone: {},
+  questionDone: {},
+  downgradeReasons: {},
+};
 
 export type DraftState = {
   version: 1;
@@ -33,4 +39,5 @@ export type ExtractorMode = "mock" | "api";
 export type ExtractionResult = {
   brief: Brief;
   highlights: HighlightedSpan[];
+  downgradeReasons?: Record<string, string>;
 };
