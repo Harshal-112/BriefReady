@@ -151,8 +151,13 @@ export function formatBriefMarkdown(brief: Brief, meta?: BriefUiMeta): string {
     const priorityText = priority ? `, ${PRIORITY_LABEL[priority]} priority` : "";
     lines.push(`- [${checked}] **${STATUS_LABEL[item.status]}**${priorityText} (${item.category}): ${item.text}`);
     if (item.quote) lines.push(`  - Quote: "${item.quote}"`);
+    if (item.source === "client_reply") lines.push("  - Source: client reply");
     if (item.flags.length) lines.push(`  - Flags: ${item.flags.join(", ")}`);
   }
+
+  const replies = brief.replies ?? [];
+  const questionLabel = (questionId: string) =>
+    brief.questions.find((q) => q.id === questionId)?.text ?? `Question ${questionId} (removed)`;
 
   lines.push("", "## Questions");
   if (brief.questions.length === 0) lines.push("None.");
@@ -162,6 +167,41 @@ export function formatBriefMarkdown(brief: Brief, meta?: BriefUiMeta): string {
     lines.push(
       `${i + 1}. [${checked}] **${PRIORITY_LABEL[q.priority]} priority**: ${q.text}${item ? ` (Requirement: ${item.text})` : ""}`,
     );
+    const questionReplies = replies.filter((r) => r.questionId === q.id);
+    if (questionReplies.length === 0) {
+      lines.push("   - Answers so far: None yet.");
+    } else {
+      questionReplies.forEach((r, idx) => {
+        const tag = r.unsure ? "Client is unsure, No change" : `updates ${r.after.id}`;
+        lines.push(`   - Answer ${idx + 1} (${tag}): "${r.answer}"`);
+      });
+    }
+  }
+
+  lines.push("", "## Client unsure responses");
+  const unsureReplies = replies.filter((r) => r.unsure);
+  if (unsureReplies.length === 0) lines.push("None.");
+  for (const r of unsureReplies) {
+    lines.push(
+      `- "${questionLabel(r.questionId)}" — Client's answer: "${r.answer}" (Client is unsure; affected item ${r.after.id}: No change)`,
+    );
+  }
+
+  lines.push("", "## Reply history");
+  if (replies.length === 0) lines.push("None.");
+  for (const [i, r] of replies.entries()) {
+    lines.push(`${i + 1}. Reply ${r.id} (${r.createdAt})`);
+    lines.push(`   - Original question: ${questionLabel(r.questionId)}`);
+    lines.push(`   - Client's answer: "${r.answer}"${r.unsure ? " (Client is unsure)" : ""}`);
+    lines.push(`   - Affected item: ${r.after.id} (${r.after.category})`);
+    if (r.unsure) {
+      lines.push("   - Item modification: No change");
+    } else {
+      lines.push(
+        `   - Previous status: ${STATUS_LABEL[r.before.status]} → Updated status: ${STATUS_LABEL[r.after.status]}`,
+      );
+      lines.push(`   - Previous text: ${r.before.text} → Updated text: ${r.after.text}`);
+    }
   }
 
   lines.push("", "## Conflicts");
@@ -169,6 +209,10 @@ export function formatBriefMarkdown(brief: Brief, meta?: BriefUiMeta): string {
   for (const [i, c] of brief.conflicts.entries()) {
     const state = c.resolution ? RESOLUTION_LABEL[c.resolution] : "Unresolved";
     lines.push(`${i + 1}. "${c.firstQuote}" vs "${c.secondQuote}" — ${state}`);
+    lines.push(`   - Affected item: ${c.itemId}`);
+    lines.push(
+      `   - Choices: Keep first, Keep second, Keep both, Decide later. Resolution: ${c.resolution ? RESOLUTION_LABEL[c.resolution] : "Unresolved (user has not chosen yet)"}`,
+    );
   }
 
   return lines.join("\n");

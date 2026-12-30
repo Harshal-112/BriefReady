@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { Check, Link2, Pencil, Trash2, X } from "lucide-react";
 
@@ -34,6 +34,7 @@ type ExtractedItemCardProps = {
   onChangePriority: (kind: "item" | "question", id: string, priority: PriorityValue) => void;
   onDelete: (kind: "item" | "question", id: string) => void;
   onRuleNote: (message: string) => void;
+  children?: ReactNode;
 };
 
 const SPRING = { type: "spring" as const, stiffness: 350, damping: 30 };
@@ -104,6 +105,7 @@ export function ExtractedItemCard({
   onChangePriority,
   onDelete,
   onRuleNote,
+  children,
 }: ExtractedItemCardProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(text);
@@ -295,6 +297,8 @@ export function ExtractedItemCard({
           </select>
         </label>
       </div>
+
+      {children}
     </motion.article>
   );
 }

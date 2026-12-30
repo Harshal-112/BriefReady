@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { CheckCircle2, FileText, ListChecks, Plus, RotateCcw, Sparkles } from "lucide-react";
+import { CheckCircle2, FileText, ListChecks, Plus, RotateCcw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { ClosingTiles } from "@/components/ui/closing-tiles-sphere";
@@ -12,6 +13,8 @@ import { RequestInput } from "@/components/brief/request-input";
 import { PrivacyBanner } from "@/components/brief/privacy-banner";
 import { OriginalRequestPane } from "@/components/brief/original-request-pane";
 import { ExtractedItemCard } from "@/components/brief/extracted-item-card";
+import { QuestionReplyForm, type ReplySaveResult } from "@/components/brief/question-reply-form";
+import { ReplyHistoryPanel } from "@/components/brief/reply-history-panel";
 import { ConflictsPanel } from "@/components/brief/conflicts-panel";
 import { CopyActions } from "@/components/brief/copy-actions";
 import { SkeletonLoader } from "@/components/brief/skeleton-loader";
@@ -27,7 +30,8 @@ import {
   isItemDone,
   STATUS_LABEL,
 } from "@/components/brief/utils";
-import type { Brief, Conflict, Item } from "@/lib/schema";
+import { applyReply } from "@/lib/replies";
+import type { Brief, Conflict, Item, Reply } from "@/lib/schema";
 
 const SPRING = { type: "spring" as const, stiffness: 350, damping: 30 };
 const STAGGER = { hidden: {}, visible: { transition: { staggerChildren: 0.04 } } };
@@ -280,6 +284,42 @@ export function BriefWorkspace() {
     [updateBrief],
   );
 
+  const handleSaveReply = useCallback(
+    (questionId: string, answer: string, unsure: boolean): ReplySaveResult => {
+      const applied: Reply[] = [];
+      save((current) => {
+        if (!current.brief) return current;
+        const question = current.brief.questions.find((q) => q.id === questionId);
+        const item = question ? current.brief.items.find((i) => i.id === question.itemId) : undefined;
+        if (!question || !item) return current;
+
+        const nextBrief = applyReply(current.brief, questionId, answer, unsure);
+        if (nextBrief.replies.length !== current.brief.replies.length) {
+          const latest = nextBrief.replies[nextBrief.replies.length - 1];
+          if (latest) applied.push(latest);
+        }
+        return applied.length ? { ...current, brief: nextBrief } : current;
+      });
+
+      const savedReply = applied[0];
+      if (!savedReply) {
+        return {
+          ok: false,
+          error:
+            'Reply could not be saved. Make sure the question still exists and enter an answer or check "Client is unsure".',
+        };
+      }
+
+      notify(
+        savedReply.unsure
+          ? "Reply saved (Client is unsure) — item unchanged"
+          : "Client reply saved and item updated",
+      );
+      return { ok: true, unsure: savedReply.unsure };
+    },
+    [notify, save],
+  );
+
   const copy = useCallback(
     async (kind: "brief" | "questions") => {
       if (!brief) return;
@@ -324,6 +364,13 @@ export function BriefWorkspace() {
     }),
     [brief, statusFilter],
   );
+  const replyCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const r of brief?.replies ?? []) {
+      counts[r.questionId] = (counts[r.questionId] ?? 0) + 1;
+    }
+    return counts;
+  }, [brief]);
 
   const selectEntry = useCallback(
     (kind: "item" | "question", id: string) => {
@@ -479,7 +526,7 @@ export function BriefWorkspace() {
           Add requirement
         </Button>
       </div>
-      <motion.div variants={STAGGER} initial="hidden" animate="visible" className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <motion.div variants={STAGGER} initial="hidden" animate="visible" className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
         <AnimatePresence initial={false}>
           {visibleItems.map((item) => (
             <ExtractedItemCard
@@ -523,14 +570,14 @@ export function BriefWorkspace() {
           <h3 id="questions-heading" className="text-lg font-semibold tracking-tight">
             Open Questions <span className="font-normal text-muted-foreground">({visibleQuestions.length})</span>
           </h3>
-          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Ask only what the request does not settle.</p>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Ask only what the request does not settle. Record each client reply below its question.</p>
         </div>
         <Button type="button" variant="outline" size="sm" onClick={handleAddQuestion} className="min-h-11 shrink-0 rounded-full sm:min-h-9">
           <Plus className="size-3.5" aria-hidden="true" />
           Add question
         </Button>
       </div>
-      <motion.div variants={STAGGER} initial="hidden" animate="visible" className="grid gap-3 md:grid-cols-2">
+      <motion.div variants={STAGGER} initial="hidden" animate="visible" className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
         <AnimatePresence initial={false}>
           {visibleQuestions.map((q) => (
             <ExtractedItemCard
@@ -550,11 +597,18 @@ export function BriefWorkspace() {
               onChangePriority={handleChangePriority}
               onDelete={handleDelete}
               onRuleNote={notify}
-            />
+            >
+              <QuestionReplyForm
+                questionId={q.id}
+                questionText={q.text}
+                replyCount={replyCounts[q.id] ?? 0}
+                onSave={handleSaveReply}
+              />
+            </ExtractedItemCard>
           ))}
         </AnimatePresence>
         {visibleQuestions.length === 0 && (
-          <p className="rounded-xl border border-dashed border-border bg-background/40 p-5 text-sm text-muted-foreground md:col-span-2">
+          <p className="rounded-xl border border-dashed border-border bg-background/40 p-5 text-sm text-muted-foreground md:col-span-2 xl:col-span-3">
             No open questions match this filter.
           </p>
         )}
@@ -563,12 +617,12 @@ export function BriefWorkspace() {
   );
 
   const checklistSection = brief && (
-    <section aria-labelledby="checklist-heading" className="rounded-2xl border border-border/80 bg-card/70 p-5 backdrop-blur-sm">
+    <section aria-labelledby="checklist-heading" className="@container rounded-2xl border border-border/80 bg-card/70 p-5 backdrop-blur-sm">
       <h3 id="checklist-heading" className="flex items-center gap-2 text-base font-semibold tracking-tight">
         <CheckCircle2 className="size-4 text-muted-foreground" aria-hidden="true" />
         Checklist
       </h3>
-      <ul className="mt-3 grid gap-x-6 divide-y divide-border/70 md:grid-cols-2 md:divide-y-0">
+      <ul className="mt-3 grid gap-x-6 divide-y divide-border/70 @lg:grid-cols-2 @lg:divide-y-0">
         {entries.map((entry) => (
           <li key={`${entry.kind}-${entry.id}`} className="flex items-center gap-3 border-b border-border/70 py-2.5 last:border-b-0 md:last:border-b">
             <button
@@ -733,8 +787,11 @@ export function BriefWorkspace() {
                   </div>
 
                   <div className="hidden gap-6 lg:grid lg:grid-cols-12 lg:items-start">
-                    <div className="min-w-0 lg:col-span-5">{originalPane}</div>
-                    <div className="min-w-0 lg:col-span-7">{progressPanel}</div>
+                    <div className="flex min-w-0 flex-col gap-6 lg:col-span-5">
+                      {originalPane}
+                      {progressPanel}
+                    </div>
+                    <div className="min-w-0 lg:col-span-7">{checklistSection}</div>
                   </div>
 
                   <div className="flex flex-col gap-5 lg:hidden">
@@ -775,16 +832,15 @@ export function BriefWorkspace() {
                         {mobileTab === "original" ? originalPane : progressPanel}
                       </motion.div>
                     </AnimatePresence>
+                    {checklistSection}
                   </div>
 
                   <div className="min-w-0">{requirementsSection}</div>
 
-                  <div className="grid gap-6 xl:grid-cols-12">
-                    <div className="min-w-0 xl:col-span-7">{questionsSection}</div>
-                    <div className="min-w-0 xl:col-span-5">{checklistSection}</div>
-                  </div>
+                  <div className="min-w-0">{questionsSection}</div>
 
                   <ConflictsPanel brief={brief} onResolveConflict={handleResolveConflict} />
+                  <ReplyHistoryPanel brief={brief} />
                 </motion.section>
               )
             )}
@@ -825,9 +881,14 @@ function SiteHeader({
     <header className="sticky top-0 z-40 border-b border-border/80 bg-background/70 backdrop-blur-xl">
       <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
         <div className="flex items-center gap-2.5">
-          <span className="grid size-9 place-items-center rounded-lg bg-foreground text-background shadow-[0_0_0_1px_rgba(255,255,255,0.08)]">
-            <Sparkles className="size-4" aria-hidden="true" />
-          </span>
+          <Image
+            src="/briefready-logo.png"
+            alt="BriefReady logo"
+            width={40}
+            height={40}
+            priority
+            className="size-10 shrink-0 rounded-[22%] object-contain"
+          />
           <div>
             <p className="text-sm font-semibold leading-tight tracking-tight">BriefReady</p>
             <p className="text-[11px] text-muted-foreground">Request Brief Extractor</p>
