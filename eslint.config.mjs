@@ -13,6 +13,15 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
   ]),
+  {
+    // Vendored 3D closing scene: uses plain <img> for CSS perspective transforms and
+    // arbitrary remote tile URLs, and ships its own imports verbatim from the source.
+    files: ["components/ui/closing-tiles-sphere.tsx"],
+    rules: {
+      "@next/next/no-img-element": "off",
+      "@typescript-eslint/no-unused-vars": "off",
+    },
+  },
 ]);
 
 export default eslintConfig;
