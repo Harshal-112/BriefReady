@@ -1,6 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
-import { BriefRequest, LlmOutput } from "@/lib/schema";
+import { BriefRequest, LlmOutput, type Brief } from "@/lib/schema";
 import { buildBrief, rulesOnlyBrief } from "@/lib/verify";
 
 const SYSTEM = `You review one client project request.
@@ -34,6 +34,26 @@ function rateLimited(ip: string): boolean {
   if (recent.length >= LIMIT) return true;
   hits.set(ip, [...recent, now]);
   return false;
+}
+
+// Decisions that must never be silently dropped, whatever the model returns
+const REQUIRED = [
+  { category: "content", text: "Content provider: to be confirmed",
+    question: "Who will provide the text and images?" },
+  { category: "definition_of_done", text: "Definition of done: to be confirmed",
+    question: "How will we agree the work is finished?" },
+] as const;
+
+function addRequired(brief: Brief): Brief {
+  for (const r of REQUIRED) {
+    if (brief.items.some((i) => i.category === r.category)) continue;
+    const itemId = `i${brief.items.length + 1}`;
+    brief.items.push({ id: itemId, category: r.category, status: "missing", text: r.text,
+      quote: null, source: "request", flags: [] });
+    brief.questions.push({ id: `q${brief.questions.length + 1}`, itemId,
+      text: r.question, priority: "medium" });
+  }
+  return brief;
 }
 
 export async function POST(req: Request) {
@@ -73,7 +93,7 @@ export async function POST(req: Request) {
       });
       // Parsing is inside the try, so bad output also moves to the next model
       const output = LlmOutput.parse(JSON.parse(res.text ?? ""));
-      return Response.json(buildBrief(request, output));
+      return Response.json(addRequired(buildBrief(request, output)));
     } catch (error) {
       // Log the reason only, never the client's text or the key
       const reason = error instanceof SyntaxError || error instanceof z.ZodError
