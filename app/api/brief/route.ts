@@ -11,12 +11,36 @@ status: "confirmed" only if explicitly stated; "unclear" if vague or ambiguous;
 deadline, definition of done).
 quote: copy the exact words from the request, or null for missing items.
 Never invent facts. Give short, plain questions for unclear and missing items,
-with priority. Report a conflict only when two exact phrases contradict.`;
+with priority. Report a conflict only when two exact phrases contradict.
+Vague timing or style words (ASAP, soon, quickly, modern, simple) are "unclear",
+never "missing", and must include that exact word in quote.`;
 
 const TOTAL_MS = 35_000;
 const PER_MODEL_MS = 20_000;
 
+// Basic limit: 10 requests per minute per IP. Held in memory, so each server
+// instance counts separately and a restart clears it.
+const LIMIT = 10;
+const WINDOW_MS = 60_000;
+const hits = new Map<string, number[]>();
+
+function rateLimited(ip: string): boolean {
+  const now = Date.now();
+  if (hits.size > 1000) hits.clear(); // stop the map growing without limit
+  const recent = (hits.get(ip) ?? []).filter((t) => now - t < WINDOW_MS);
+  if (recent.length >= LIMIT) return true;
+  hits.set(ip, [...recent, now]);
+  return false;
+}
+
 export async function POST(req: Request) {
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "local";
+  if (rateLimited(ip))
+    return Response.json(
+      { error: "Too many requests. Please wait a minute and try again." },
+      { status: 429, headers: { "Retry-After": "60" } },
+    );
+
   const body = BriefRequest.safeParse(await req.json().catch(() => null));
   if (!body.success)
     return Response.json({ error: "Enter a request of 10 to 5000 characters." }, { status: 400 });
