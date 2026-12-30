@@ -70,7 +70,20 @@ export async function POST(req: Request) {
     return Response.json({ error: "Enter a request of 10 to 5000 characters." }, { status: 400 });
 
   const { request } = body.data;
-  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) {
+    console.error("brief failed: missing GEMINI_API_KEY");
+    return Response.json(rulesOnlyBrief(request));
+  }
+
+  let ai: GoogleGenAI;
+  try {
+    ai = new GoogleGenAI({ apiKey });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message.slice(0, 200) : "unknown";
+    console.error("brief failed (client init):", reason);
+    return Response.json(rulesOnlyBrief(request));
+  }
   const models = [...new Set([
     process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite",
     "gemini-3.1-flash-lite",

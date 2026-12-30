@@ -20,4 +20,5 @@ export {
   getSentenceContaining,
   getSentenceRange,
 } from "./reviewFlags";
+export { buildFallbackBrief } from "./fallback";
 export { verifyBrief } from "./verifyBrief";
