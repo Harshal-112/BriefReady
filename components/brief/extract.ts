@@ -7,7 +7,7 @@ import { computeHighlights } from "@/components/brief/utils";
  * Switch to "api" to call the real Gemini-backed POST /api/brief endpoint.
  * Defaults to "mock" so the full UI (highlights, filters, editing) works immediately.
  */
-export const EXTRACTOR_MODE: ExtractorMode = "mock";
+export const EXTRACTOR_MODE: ExtractorMode = "api";
 
 async function extractFromApi(request: string): Promise<ExtractionResult> {
   const res = await fetch("/api/brief", {
