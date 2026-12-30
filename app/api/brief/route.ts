@@ -13,7 +13,10 @@ quote: copy the exact words from the request, or null for missing items.
 Never invent facts. Give short, plain questions for unclear and missing items,
 with priority. Report a conflict only when two exact phrases contradict.
 Vague timing or style words (ASAP, soon, quickly, modern, simple) are "unclear",
-never "missing", and must include that exact word in quote.`;
+never "missing", and must include that exact word in quote.
+Raise each decision once: do not add a "missing" item for something an "unclear"
+item already covers. Always check whether pages, features, content provider,
+deadline and definition of done are settled.`;
 
 const TOTAL_MS = 35_000;
 const PER_MODEL_MS = 20_000;
