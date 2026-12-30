@@ -90,7 +90,12 @@ export function BriefWorkspace() {
     setError(null);
     try {
       const result = await extractBrief(text);
-      save((current) => ({ ...current, request: text, brief: result.brief, meta: EMPTY_META }));
+      save((current) => ({
+        ...current,
+        request: text,
+        brief: result.brief,
+        meta: { ...EMPTY_META, downgradeReasons: result.downgradeReasons ?? {} },
+      }));
       setStatusFilter("all");
       setSelectedItemId(null);
       setMobileTab("extracted");
@@ -189,8 +194,10 @@ export function BriefWorkspace() {
         }
         const nextItemDone = { ...current.meta.itemDone };
         const nextPriority = { ...current.meta.itemPriority };
+        const nextDowngradeReasons = { ...current.meta.downgradeReasons };
         delete nextItemDone[id];
         delete nextPriority[id];
+        delete nextDowngradeReasons[id];
         return {
           ...current,
           brief: {
@@ -200,7 +207,12 @@ export function BriefWorkspace() {
             conflicts: current.brief.conflicts.filter((c) => c.itemId !== id),
             checklist: current.brief.checklist.filter((c) => c.itemId !== id),
           },
-          meta: { ...current.meta, itemDone: nextItemDone, itemPriority: nextPriority },
+          meta: {
+            ...current.meta,
+            itemDone: nextItemDone,
+            itemPriority: nextPriority,
+            downgradeReasons: nextDowngradeReasons,
+          },
         };
       });
       if (selectedItemId === id) setSelectedItemId(null);
@@ -480,6 +492,7 @@ export function BriefWorkspace() {
               done={isItemDone(item.id, brief, meta)}
               quote={item.quote}
               flags={item.flags}
+              downgradeReason={meta.downgradeReasons[item.id]}
               category={item.category}
               active={activeItemId === item.id}
               canConfirm={Boolean(item.quote)}
@@ -655,6 +668,11 @@ export function BriefWorkspace() {
                               Demo extraction
                             </span>
                           )}
+                          {brief.mode === "rules_only" && (
+                            <span className="rounded-full border border-amber-400/40 bg-amber-400/15 px-2.5 py-0.5 align-middle text-[11px] font-medium text-amber-100">
+                              Rules-only fallback
+                            </span>
+                          )}
                         </h2>
                         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                           Review the original request beside the extracted requirements, questions, and checklist.
@@ -662,6 +680,18 @@ export function BriefWorkspace() {
                       </div>
                       <CopyActions copied={copied} onCopy={copy} />
                     </div>
+
+                    {brief.mode === "rules_only" && (
+                      <div
+                        role="status"
+                        className="rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm leading-relaxed text-amber-100"
+                      >
+                        <strong className="font-semibold">Fallback mode (rules-only):</strong> AI extraction was
+                        unavailable, timed out, or returned invalid output. Showing rule-based flags (vague terms,
+                        negations, and conditions) with a blank checklist. Nothing has been marked Confirmed, and your
+                        original request text has been kept.
+                      </div>
+                    )}
 
                     <div className="flex flex-wrap items-end justify-between gap-4 border-t border-border/70 pt-4">
                       <div className="flex flex-col gap-2">

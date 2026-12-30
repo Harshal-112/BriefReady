@@ -20,6 +20,10 @@ export function parseDraft(raw: string | null): DraftState {
         itemPriority: parsed.meta?.itemPriority ?? {},
         itemDone: parsed.meta?.itemDone ?? {},
         questionDone: parsed.meta?.questionDone ?? {},
+        downgradeReasons:
+          parsed.meta?.downgradeReasons && typeof parsed.meta.downgradeReasons === "object"
+            ? parsed.meta.downgradeReasons
+            : {},
       },
       savedAt: typeof parsed.savedAt === "string" ? parsed.savedAt : "",
     };
